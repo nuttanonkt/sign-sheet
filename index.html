@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<title>เก็บลายเซ็น</title>
+<link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: a sticky bar; first a box for the key, then one block per department with a card per person; signing fills the screen */
+  --bg:#f2f5f4; --surface:#ffffff; --soft:#e9eeec; --ink:#17211f; --muted:#586662; --line:#d3dcd8;
+  --accent:#0d6b60; --accent-ink:#ffffff; --accent-soft:#d8eeea; --focus:#0a8f7f;
+  --do-bg:#dcf1e3; --do-ink:#155f36; --do-line:#8ccaa2;
+  --warn-bg:#fff2d2; --warn-ink:#6f4400; --warn-line:#e9c877; --bad:#b3261e;
+  --font-display:"Bai Jamjuree","IBM Plex Sans Thai","Thonburi","Leelawadee UI",system-ui,sans-serif;
+  --font-body:"IBM Plex Sans Thai","Thonburi","Leelawadee UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme:dark;
+    --bg:#111816; --surface:#19221f; --soft:#212c29; --ink:#e7efec; --muted:#9dada8; --line:#2f3c38;
+    --accent:#49bfae; --accent-ink:#06211d; --accent-soft:#17362f; --focus:#6fdccb;
+    --do-bg:#183a27; --do-ink:#9fdcb5; --do-line:#2e6245;
+    --warn-bg:#3a2e12; --warn-ink:#f3d58d; --warn-line:#6b5522; --bad:#ff8a80;
+  }
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--font-body);overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default;opacity:.5}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+[hidden]{display:none !important}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px 56px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 16px;min-height:44px;font-weight:600}
+.btn:hover:not(:disabled){border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--bad)}
+.off{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+
+/* the bar on top */
+.bar{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar-in{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:9px 20px;max-width:1240px;margin:0 auto;min-height:63px}
+.name{font:600 18px/1.3 var(--font-display);margin-right:auto}
+.save{font-size:14px;color:var(--muted);display:inline-flex;align-items:center;gap:7px}
+.save i{width:9px;height:9px;border-radius:50%;background:var(--do-ink);flex:none}
+.save.busy i{background:var(--warn-line)}
+.save.bad i{background:var(--bad)}
+.notice{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line);border-radius:10px;padding:10px 14px;margin:16px 0 0}
+
+/* the key */
+.gate{max-width:600px;margin:0 auto;padding:56px 0 0}
+.gate h1{font-size:clamp(28px,4.4vw,40px);line-height:1.15;font-weight:700}
+.lead{max-width:60ch;margin:10px 0 24px;color:var(--muted)}
+.gate label{display:block;font-weight:600;margin-bottom:6px}
+.gate-row{display:flex;flex-wrap:wrap;gap:10px}
+.gate-row input{flex:1 1 260px;min-height:48px;padding:8px 14px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.gate-row .btn{min-height:48px}
+.gate-msg{min-height:1.6em;margin:12px 0 0;color:var(--bad);font-weight:500}
+.gate-msg.ok{color:var(--ink)}
+.fine{margin:20px 0 0;font-size:14px;color:var(--muted)}
+
+/* how far the signing is */
+.top{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:28px 0 18px}
+.top h1{font-size:clamp(28px,4.4vw,42px);line-height:1.12;font-weight:700;font-variant-numeric:tabular-nums}
+.meter{height:12px;border-radius:6px;background:var(--soft);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--accent);border-radius:6px;transition:width .3s}
+.saved{margin:0;color:var(--muted);max-width:80ch}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}
+.tools input{flex:1 1 220px;max-width:360px;min-height:44px;padding:8px 14px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-weight:500}
+.seg button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--ink);font-weight:600}
+
+/* the people */
+.dept{margin-top:22px}
+.dept h2{display:flex;align-items:baseline;gap:10px;font-size:19px;line-height:1.35;font-weight:600;margin-bottom:8px}
+.dept h2 span{font:500 14px/1.4 var(--font-body);color:var(--muted);font-variant-numeric:tabular-nums}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:10px}
+.card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;align-content:center;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 14px;min-height:92px}
+.card:hover{border-color:var(--accent)}
+.card strong{font:600 17px/1.35 var(--font-display)}
+.card strong i{display:inline-block;font-style:normal}
+.card span{font-size:14px;line-height:1.45;color:var(--muted)}
+.card .st{grid-column:2;grid-row:1/4;align-self:center;font-size:14px;font-weight:600;border-radius:8px;padding:5px 11px;border:1px dashed var(--line);white-space:nowrap}
+.card.done{background:var(--do-bg);border-color:var(--do-line)}
+.card.done .st{border:0;background:var(--surface);color:var(--do-ink)}
+.card.held .st{border:0;background:var(--warn-bg);color:var(--warn-ink)}
+.empty{margin:26px 0;color:var(--muted)}
+
+/* signing: the whole screen */
+dialog{border:0;padding:0;margin:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:var(--bg)}
+.pad{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:14px;height:100%;padding:18px clamp(16px,3vw,36px);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.pad header{display:flex;gap:16px;align-items:flex-start;justify-content:space-between}
+.pad h2{font-size:clamp(26px,4vw,40px);line-height:1.2;font-weight:700}
+.pad h2 i{display:inline-block;font-style:normal}
+.pad header p{margin:2px 0 0;color:var(--muted)}
+.paper{position:relative;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;min-height:180px}
+.paper::before{content:"";position:absolute;left:8%;right:8%;top:72%;border-top:2px solid #c9d3cf}
+.paper small{position:absolute;left:8%;top:calc(72% + 8px);font-size:15px;color:#6b7874;pointer-events:none}
+.paper canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.paper img{position:absolute;left:8%;top:12%;width:84%;height:58%;object-fit:contain}
+.use{margin:0;font-size:15px;color:var(--muted);max-width:90ch}
+.pad footer{position:relative;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pad footer p{flex:1 1 200px;margin:0;font-weight:500;color:var(--bad)}
+.pad footer p.info{color:var(--muted)}
+.pad .btn{min-height:52px;padding:10px 20px}
+.pad .btn.pri{font-size:18px;padding:10px 28px}
+@media(max-width:760px){
+  .wrap{padding:0 16px 48px}.bar-in{padding:8px 16px}
+  .gate{padding-top:32px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+<div class="bar"><div class="bar-in">
+  <strong class="name">เก็บลายเซ็น</strong>
+  <span class="save busy" id="status" role="status" hidden><i></i><span id="status-t"></span></span>
+  <button class="btn" id="retry" type="button" hidden>ลองเก็บอีกครั้ง</button>
+  <button class="btn" id="reload" type="button" hidden>โหลดใหม่</button>
+  <button class="btn" id="forget" type="button" hidden>ลืมรหัสในเครื่องนี้</button>
+</div></div>
+
+<main class="wrap">
+  <p class="notice" id="notice" role="status" hidden></p>
+
+  <section class="gate" id="v-gate" hidden>
+    <h1>เก็บลายเซ็น</h1>
+    <p class="lead">หน้านี้ใช้ได้เฉพาะผู้ที่ได้รับรหัสจากผู้ดูแล วางรหัสครั้งเดียว เครื่องนี้จะจำไว้ให้</p>
+    <label for="key">รหัส</label>
+    <div class="gate-row">
+      <input id="key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="วางรหัสที่นี่">
+      <button class="btn pri" id="enter" type="button">เปิดรายชื่อ</button>
+    </div>
+    <p class="gate-msg" id="gate-msg" role="alert"></p>
+    <p class="fine">รหัสถูกส่งไปที่ GitHub ที่เดียว เพื่อเปิดรายชื่อและเก็บลายเซ็น ถ้าใช้เครื่องของคนอื่น เสร็จแล้วให้กด “ลืมรหัสในเครื่องนี้”</p>
+  </section>
+
+  <p class="empty" id="opening" hidden>กำลังเปิดรายชื่อ</p>
+
+  <section id="v-sign" hidden>
+    <div class="top">
+      <h1 id="count">ลายเซ็นพนักงาน</h1>
+      <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+      <p class="saved" id="saved"></p>
+    </div>
+    <div class="tools" id="tools">
+      <input id="q" type="search" placeholder="ค้นหาชื่อหรือรหัสพนักงาน" aria-label="ค้นหาชื่อหรือรหัสพนักงาน" autocomplete="off">
+      <div class="seg" id="filter" role="group" aria-label="แสดง"></div>
+    </div>
+    <div id="people"></div>
+  </section>
+</main>
+
+<dialog id="pad" aria-labelledby="pad-name"><div class="pad">
+  <header><div><h2 id="pad-name"></h2><p id="pad-sub"></p></div><button class="btn" id="pad-close" type="button">ปิด</button></header>
+  <div class="paper" id="paper"><small id="line-t">เซ็นเหนือเส้นนี้</small><canvas id="cv" aria-label="ช่องเซ็นชื่อ"></canvas><img id="kept" alt="ลายเซ็น" hidden></div>
+  <p class="use" id="pad-use"></p>
+  <footer id="pad-foot">
+    <button class="btn" id="pick" type="button">แนบไฟล์ลายเซ็น</button>
+    <input class="off" id="file" type="file" accept="image/png,image/jpeg,image/webp" tabindex="-1" aria-hidden="true">
+    <button class="btn" id="unfile" type="button" hidden>เอาไฟล์ออก</button>
+    <button class="btn" id="undo" type="button">ย้อน 1 เส้น</button>
+    <button class="btn" id="wipe" type="button">ล้าง</button>
+    <button class="btn danger" id="drop" type="button" hidden>ลบลายเซ็น</button>
+    <p id="pad-msg" role="status"></p>
+    <button class="btn" id="no" type="button" hidden>ไม่ ย้อนกลับ</button>
+    <button class="btn pri" id="use" type="button">บันทึกลายเซ็นนี้</button>
+  </footer>
+</div></dialog>
+
+<script>
+(() => {
+"use strict";
+/* The list of people and their signatures are kept in one private place. It is written here and never read from the
+   address of the page, so a made-up link cannot send somebody's key anywhere else. */
+const API = "https://api.github.com", REPO = "nuttanonkt/sign-sheet-data";
+const KEY = "sign-sheet-key", KEY_OK = /^github_pat_[A-Za-z0-9_]{30,250}$/;
+
+/* ---------- small helpers ---------- */
+const $ = (id) => document.getElementById(id);
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in attrs || {}) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : String(v));
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) e.append(kid.nodeType ? kid : String(kid));
+  return e;
+}
+const text = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const PNG = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/, CODE = /^\d{3,8}$/;
+const BIG = 150000; // the longest picture kept, in characters: about 110 KB
+
+/* ---------- state ---------- */
+/* mode: gate = asking for the key · wait = opening the list · open = the list is on the screen */
+const S = { people: [], signs: new Map(), q: "", show: "all", mode: "gate", key: "" };
+/* a signature that has not reached the store yet: kept in this browser until it has, so a lost connection loses nothing */
+const Held = {
+  key: "sign-sheet-held", map: new Map(), busy: new Set(), failed: false, why: "",
+  load() { try { for (const [k, v] of JSON.parse(localStorage.getItem(this.key) || "[]")) if (CODE.test(k) && v && PNG.test(v.png) && v.png.length <= BIG) this.map.set(k, v); } catch (e) { /* none kept */ } },
+  keep() { try { if (this.map.size) localStorage.setItem(this.key, JSON.stringify([...this.map])); else localStorage.removeItem(this.key); } catch (e) { /* no storage: still in memory */ } },
+};
+const Shown = new Map(); // code → { sha, url }: a stored picture this page has already fetched
+const Fresh = new Map(); // code → { sha, at }: what this page wrote a moment ago; a list that is a little behind must not undo it
+let listed = 0, trying = 0;
+const signOf = (code) => Held.map.get(code) || S.signs.get(code) || null;
+const signed = () => S.people.filter((p) => signOf(p.code));
+const unkeep = () => { try { localStorage.removeItem(KEY); } catch (e) { /* nothing was kept */ } };
+
+/* ---------- the store ---------- */
+async function gh(method, path, body, raw) {
+  let r;
+  try {
+    r = await fetch(API + "/repos/" + REPO + "/contents/" + path, {
+      method, cache: "no-store", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+      headers: Object.assign({ Authorization: "Bearer " + S.key, Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json" }, body ? { "Content-Type": "application/json" } : null),
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (e) { throw Object.assign(new Error("no answer"), { status: 0 }); }
+  if (!r.ok) {
+    throw Object.assign(new Error("store " + r.status), { status: r.status,
+      limited: (r.status === 403 || r.status === 429) && (r.headers.get("x-ratelimit-remaining") === "0" || r.headers.get("retry-after") != null) });
+  }
+  return raw ? r : r.json();
+}
+function people_of(rows) {
+  const seen = new Set();
+  return (Array.isArray(rows) ? rows : []).filter((d) => d && CODE.test(String(d.code)) && !seen.has(String(d.code)) && seen.add(String(d.code))).map((d) => ({
+    code: String(d.code), th: text(d.th, 90), en: text(d.en, 90), pos: text(d.pos, 90), dept: text(d.dept, 60), g: Number(d.g) || 99, n: Number(d.n) || 0 }))
+    .sort((a, b) => a.g - b.g || a.n - b.n || a.code.localeCompare(b.code));
+}
+async function list() {
+  let rows;
+  try { rows = await gh("GET", "signs"); } catch (e) { if (e.status !== 404) throw e; rows = []; }
+  const m = new Map((Array.isArray(rows) ? rows : []).filter((f) => f && f.type === "file" && typeof f.sha === "string" && /^\d{3,8}\.png$/.test(String(f.name))).map((f) => [f.name.slice(0, -4), f.sha]));
+  const now = Date.now();
+  for (const [c, f] of Fresh) { if (now - f.at > 120000) Fresh.delete(c); else if (f.sha) m.set(c, f.sha); else m.delete(c); }
+  S.signs = m; listed = now;
+}
+async function sha_of(code) {
+  try { const f = await gh("GET", "signs/" + code + ".png"); return typeof f.sha === "string" ? f.sha : ""; }
+  catch (e) { if (e.status === 404) return ""; throw e; }
+}
+function picture_kept(code, sha, url) {
+  const old = Shown.get(code);
+  if (old && old.url !== url && old.url.startsWith("blob:")) URL.revokeObjectURL(old.url);
+  if (url) Shown.set(code, { sha, url }); else Shown.delete(code);
+}
+async function picture(code) {
+  const held = Held.map.get(code);
+  if (held) return held.png;
+  const sha = S.signs.get(code), had = Shown.get(code);
+  if (had && had.sha === sha) return had.url;
+  const r = await gh("GET", "signs/" + code + ".png", null, true);
+  const url = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: "image/png" }));
+  picture_kept(code, sha, url);
+  return url;
+}
+/* one write at a time: two at once would both start from the same state of the store and one would be refused */
+let line = Promise.resolve();
+const queued = (job) => { const p = line.then(job); line = p.catch(() => {}); return p; };
+async function push(code) {
+  if (S.mode !== "open" || Held.busy.has(code) || !Held.map.has(code)) return;
+  Held.busy.add(code); status();
+  try {
+    await queued(async () => {
+      for (let n = 0; Held.map.has(code) && S.mode === "open"; n++) {
+        const doc = Held.map.get(code);
+        try {
+          const had = S.signs.get(code);
+          const r = await gh("PUT", "signs/" + code + ".png", Object.assign({ message: "sign " + code, content: doc.png.slice(doc.png.indexOf(",") + 1) }, had ? { sha: had } : null));
+          const sha = r && r.content && typeof r.content.sha === "string" ? r.content.sha : "";
+          if (!sha) throw Object.assign(new Error("no sha"), { status: 0 });
+          S.signs.set(code, sha); Fresh.set(code, { sha, at: Date.now() }); picture_kept(code, sha, doc.png);
+          if (Held.map.get(code) === doc) Held.map.delete(code);
+          Held.keep(); Held.failed = false; Held.why = ""; n = -1;
+        } catch (e) {
+          if (e.status === 401) { expired(); return; }
+          if (e.status === 403 && !e.limited) { Held.failed = true; Held.why = "readonly"; return; }
+          if (e.status === 409 || e.status === 422) {
+            try { const s = await sha_of(code); if (s) S.signs.set(code, s); else S.signs.delete(code); Fresh.delete(code); } catch (x) { /* the next try finds out */ }
+          }
+          if (n >= 2) { Held.failed = true; return; }
+          await wait(800 * (n + 1));
+        }
+      }
+    });
+  } finally { Held.busy.delete(code); Held.keep(); render(); }
+}
+function remove(code) {
+  return queued(async () => {
+    for (let n = 0; ; n++) {
+      const sha = S.signs.get(code);
+      if (!sha) return;
+      try { await gh("DELETE", "signs/" + code + ".png", { message: "remove " + code, sha }); }
+      catch (e) {
+        if ((e.status === 409 || e.status === 422) && n < 2) { const s = await sha_of(code); if (s) S.signs.set(code, s); else S.signs.delete(code); continue; }
+        if (e.status !== 404) throw e;
+      }
+      S.signs.delete(code); Fresh.set(code, { sha: "", at: Date.now() }); picture_kept(code, "", "");
+      return;
+    }
+  });
+}
+/* kept for somebody who is no longer on the list */
+function strays() {
+  if (!S.people.length) return;
+  for (const c of [...Held.map.keys()]) if (!S.people.some((p) => p.code === c)) Held.map.delete(c);
+  Held.keep();
+}
+const flush = () => { if (S.mode !== "open") return; Held.failed = false; Held.why = ""; for (const c of [...Held.map.keys()]) push(c); };
+function blank() {
+  S.people = []; S.signs = new Map();
+  for (const c of [...Shown.keys()]) picture_kept(c, "", "");
+  $("people").replaceChildren(); $("q").value = S.q = "";
+}
+const pending = () => (Held.map.size ? " มี " + Held.map.size + " ลายเซ็นที่รอเก็บค้างอยู่ในเครื่องนี้ ใส่รหัสแล้วจะถูกเก็บต่อเอง" : "");
+
+async function enter(key, typed) {
+  const turn = ++trying;
+  S.key = key; S.mode = "wait"; say(""); notice(""); screen();
+  let people;
+  try {
+    const r = await gh("GET", "people.json", null, true);
+    try { people = people_of(JSON.parse(await r.text())); } catch (e) { throw Object.assign(new Error("list"), { status: -1 }); }
+    await list();
+  } catch (e) {
+    if (turn !== trying) return;
+    const gone = (e.status === 401 || e.status === 403 || e.status === 404) && !e.limited;
+    if (!gone && !typed && e.status !== -1) { // the key was good before: this is the connection
+      notice(e.limited ? "GitHub ให้พักสักครู่ หน้านี้จะลองใหม่เอง" : "ยังเปิดรายชื่อไม่ได้ ตรวจอินเทอร์เน็ต หน้านี้จะลองใหม่เอง");
+      setTimeout(() => { if (turn === trying && S.mode === "wait") enter(key, false); }, e.limited ? 60000 : 5000);
+      return;
+    }
+    if (gone && !typed) unkeep();
+    S.key = ""; S.mode = "gate"; screen();
+    say(e.status === -1 ? "เปิดรายชื่อไม่ได้ ไฟล์รายชื่อมีปัญหา แจ้งผู้ดูแล"
+      : gone && typed ? "รหัสนี้ใช้ไม่ได้ ตรวจว่าคัดลอกมาครบและยังไม่หมดอายุ แล้วลองใหม่"
+      : gone ? "รหัสที่เครื่องนี้จำไว้ใช้ไม่ได้แล้ว อาจหมดอายุหรือถูกยกเลิก ขอรหัสใหม่จากผู้ดูแล ลายเซ็นที่เก็บแล้วไม่หาย" + pending()
+      : e.limited ? "GitHub ให้พักสักครู่ รอ 2–3 นาทีแล้วลองใหม่" : "ยังเปิดรายชื่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่");
+    return;
+  }
+  if (turn !== trying) return;
+  try { localStorage.setItem(KEY, key); } catch (e) { /* no storage: the key lasts until the page is closed */ }
+  S.people = people; S.mode = "open"; $("key").value = "";
+  strays(); screen(); render(); flush();
+}
+function expired() {
+  unkeep(); S.key = ""; S.mode = "gate"; trying++;
+  blank(); notice(""); screen(); // somebody who is signing right now finishes first: that signature waits in this browser
+  say("รหัสหมดอายุหรือถูกยกเลิกแล้ว ขอรหัสใหม่จากผู้ดูแล ลายเซ็นที่เก็บแล้วไม่หาย" + pending());
+}
+async function refresh() {
+  try { await list(); render(); } catch (e) { if (e.status === 401) expired(); }
+}
+
+/* ---------- draw the page ---------- */
+function notice(t) { $("notice").textContent = t; $("notice").hidden = !t; }
+function say(t, ok) { $("gate-msg").textContent = t; $("gate-msg").className = "gate-msg" + (ok ? " ok" : ""); }
+function status() {
+  const m = S.mode;
+  let t = "เก็บครบแล้ว", c = "";
+  if (m === "wait") { t = "กำลังเปิดรายชื่อ"; c = "busy"; }
+  else if (Held.failed) { t = Held.why === "readonly" ? "รหัสนี้บันทึกไม่ได้" : "มี " + Held.map.size + " ลายเซ็นยังเก็บไม่สำเร็จ"; c = "bad"; }
+  else if (Held.map.size || Held.busy.size) { t = "กำลังเก็บลายเซ็น"; c = "busy"; }
+  $("status").hidden = m === "gate";
+  $("status").className = "save " + c;
+  $("status-t").textContent = t;
+  $("retry").hidden = m !== "open" || !Held.failed;
+}
+function screen() {
+  const m = S.mode;
+  $("v-gate").hidden = m !== "gate"; $("opening").hidden = m !== "wait"; $("v-sign").hidden = m !== "open";
+  $("reload").hidden = $("forget").hidden = m !== "open";
+  status();
+}
+function render() {
+  status();
+  if (S.mode !== "open") return;
+  notice(!Held.failed ? "" : Held.why === "readonly"
+    ? "รหัสนี้เปิดรายชื่อได้ แต่บันทึกลายเซ็นไม่ได้ ให้ผู้ดูแลสร้างรหัสใหม่ที่ตั้งสิทธิ์ Contents เป็น Read and write ลายเซ็นที่เซ็นไว้ยังอยู่ในเครื่องนี้"
+    : "มีลายเซ็นที่ยังเก็บไม่สำเร็จ ลายเซ็นยังอยู่ในเครื่องนี้ ตรวจอินเทอร์เน็ตแล้วกด “ลองเก็บอีกครั้ง” อย่าล้างข้อมูลเบราว์เซอร์จนกว่าจะเก็บครบ");
+  const all = S.people.length, done = signed(), left = S.people.filter((p) => !signOf(p.code));
+  $("count").textContent = !all ? "ลายเซ็นพนักงาน" : done.length === all ? "เซ็นครบ " + all + " คนแล้ว" : "เซ็นแล้ว " + done.length + " จาก " + all + " คน";
+  $("meter").style.width = (all ? (done.length / all) * 100 : 0) + "%";
+  $("saved").textContent = !all ? "" : left.length
+    ? "แตะชื่อเพื่อเซ็นบนจอ หรือแนบไฟล์ลายเซ็น ลายเซ็นของแต่ละคนถูกเก็บทันทีที่กด “บันทึกลายเซ็นนี้” ปิดหน้านี้แล้วกลับมาทำต่อวันหลังได้"
+    : "ครบทุกคนแล้ว แจ้งผู้ดูแลได้เลย";
+  const F = [["all", "ทั้งหมด", all], ["left", "ยังไม่เซ็น", left.length], ["done", "เซ็นแล้ว", done.length]];
+  $("filter").replaceChildren(...F.map(([k, t, n]) => h("button", { type: "button", "aria-pressed": String(S.show === k), onclick: () => { S.show = k; render(); } }, t + " " + n)));
+  const q = S.q.trim().toLowerCase();
+  const rows = S.people.filter((p) => (S.show === "all" || (S.show === "done") === !!signOf(p.code)) && (!q || [p.code, p.th, p.en].join(" ").toLowerCase().includes(q)));
+  const by = new Map();
+  for (const p of rows) { if (!by.has(p.dept)) by.set(p.dept, []); by.get(p.dept).push(p); }
+  $("people").replaceChildren(...[...by].map(([dept, team]) => {
+    const whole = S.people.filter((p) => p.dept === dept);
+    return h("section", { class: "dept" }, h("h2", null, dept || "ไม่ระบุแผนก", h("span", null, "เซ็นแล้ว " + whole.filter((p) => signOf(p.code)).length + " / " + whole.length)),
+      h("div", { class: "cards" }, team.map((p) => {
+        const held = Held.map.has(p.code), ok = !!signOf(p.code);
+        return h("button", { type: "button", id: "p-" + p.code, class: "card" + (held ? " held" : ok ? " done" : ""), onclick: () => open(p.code) },
+          h("strong", null, (p.th || p.en).split(" ").flatMap((w) => [h("i", null, w), " "])), h("span", null, p.en), h("span", null, p.pos), h("span", { class: "st" }, held ? "รอเก็บ" : ok ? "เก็บแล้ว" : "แตะเพื่อเซ็น"));
+      })));
+  }), ...(rows.length ? [] : [h("p", { class: "empty" }, !all ? "ยังไม่มีรายชื่อ แจ้งผู้ดูแล" : S.show === "left" && !q ? "ไม่มีใครค้างเซ็นแล้ว" : "ไม่พบชื่อที่ค้นหา")]));
+}
+
+/* ---------- a signature from a picture file ---------- */
+const sorry = (t) => Object.assign(new Error(t), { say: t });
+async function picture_of(file) {
+  if (window.createImageBitmap) {
+    try { return await createImageBitmap(file, { imageOrientation: "from-image" }); } catch (e) { /* the other way */ }
+  }
+  return new Promise((ok, no) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { URL.revokeObjectURL(u); ok(im); };
+    im.onerror = () => { URL.revokeObjectURL(u); no(new Error("not a picture")); };
+    im.src = u;
+  });
+}
+/* where the ink is: rows and columns with a few inked dots, so one speck far away does not count */
+function bounds(a, w, hh) {
+  const rows = new Uint32Array(hh), cols = new Uint32Array(w);
+  for (let y = 0, i = 0; y < hh; y++) for (let x = 0; x < w; x++, i++) if (a[i] >= 48) { rows[y]++; cols[x]++; }
+  let t = 0, b = hh - 1, l = 0, r = w - 1;
+  while (t < hh && rows[t] < 3) t++;
+  while (b > t && rows[b] < 3) b--;
+  while (l < w && cols[l] < 3) l++;
+  while (r > l && cols[r] < 3) r--;
+  if (t >= hh || l >= w) return null;
+  t = Math.max(0, t - 2); l = Math.max(0, l - 2); b = Math.min(hh - 1, b + 2); r = Math.min(w - 1, r + 2);
+  let ink = 0;
+  for (let y = t; y <= b; y++) for (let x = l, i = y * w + l; x <= r; x++, i++) if (a[i] >= 128) ink++;
+  return { x: l, y: t, w: r - l + 1, h: b - t + 1, ink };
+}
+/* the picture as ink on nothing: the paper behind it removed, trimmed, at most 720 × 240 */
+async function ink_from(file) {
+  if (file.size > 15 * 1024 * 1024) throw sorry("ไฟล์ใหญ่เกิน 15 MB ย่อรูปหรือถ่ายภาพหน้าจอเฉพาะลายเซ็น แล้วเลือกใหม่");
+  if (file.type && !/^image\/(png|jpeg|webp)$/.test(file.type)) throw sorry("ไฟล์นี้ไม่ใช่รูป PNG หรือ JPG ถ้าเป็น PDF หรือ Word ให้ถ่ายภาพหน้าจอเฉพาะลายเซ็น แล้วเลือกรูปนั้น");
+  let src;
+  try { src = await picture_of(file); } catch (e) { throw sorry("เปิดไฟล์นี้เป็นรูปไม่ได้ ใช้ไฟล์รูป PNG หรือ JPG"); }
+  const sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height;
+  if (!sw || !sh) throw sorry("เปิดไฟล์นี้เป็นรูปไม่ได้ ใช้ไฟล์รูป PNG หรือ JPG");
+  const k = Math.min(1, 1600 / Math.max(sw, sh)), w = Math.max(1, Math.round(sw * k)), hh = Math.max(1, Math.round(sh * k)), n = w * hh;
+  const c = document.createElement("canvas"); c.width = w; c.height = hh;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  x.imageSmoothingQuality = "high"; x.drawImage(src, 0, 0, w, hh);
+  if (src.close) src.close();
+  const im = x.getImageData(0, 0, w, hh), d = im.data;
+  let a = null, at = null;
+
+  // a file that is already ink on nothing keeps what it has
+  let clear = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 250) clear++;
+  if (clear > n * 0.02) {
+    a = new Uint8ClampedArray(n);
+    for (let i = 0; i < n; i++) a[i] = d[i * 4 + 3];
+    at = bounds(a, w, hh);
+    if (at && at.ink > at.w * at.h * 0.6) { a = at = null; } // a filled page inside a clear frame: read it as paper
+  }
+  if (!a) {
+    // on white first
+    for (let i = 0; i < d.length; i += 4) { const o = d[i + 3] / 255; if (o < 1) { d[i] = d[i] * o + 255 * (1 - o); d[i + 1] = d[i + 1] * o + 255 * (1 - o); d[i + 2] = d[i + 2] * o + 255 * (1 - o); } }
+    // the paper behind the ink, dot by dot: the lightest value near each dot, then the darkest of those, both taken wider
+    // than a pen stroke. The strokes vanish from it; a shadow, a fold or the edge of the sheet stays exactly where it is.
+    const reach = Math.max(8, Math.round(Math.max(w, hh) / 32)), line = new Uint8Array(Math.max(w, hh)), turn = new Int32Array(Math.max(w, hh));
+    const widen = (g, r) => { // every dot takes the highest value within r dots: across, then down
+      const one = (len, from, step) => {
+        for (let i = 0; i < len; i++) line[i] = g[from + i * step];
+        let head = 0, tail = 0;
+        for (let i = 0; i < len + r; i++) {
+          if (i < len) { while (tail > head && line[turn[tail - 1]] <= line[i]) tail--; turn[tail++] = i; }
+          const j = i - r;
+          if (j >= 0) { while (turn[head] < j - r) head++; g[from + j * step] = line[turn[head]]; }
+        }
+      };
+      for (let y = 0; y < hh; y++) one(w, y * w, 1);
+      for (let xx = 0; xx < w; xx++) one(hh, xx, w);
+    };
+    const paper = [0, 1, 2].map((ch) => {
+      const g = new Uint8Array(n);
+      for (let i = 0; i < n; i++) g[i] = d[i * 4 + ch];
+      widen(g, reach);
+      for (let i = 0; i < n; i++) g[i] = 255 - g[i];
+      widen(g, reach);
+      for (let i = 0; i < n; i++) g[i] = Math.max(40, 255 - g[i]);
+      return g;
+    });
+    // what lies around the sheet (the table) is far darker than the sheet: nothing there, or right at its edge, is ink
+    const around = new Uint8Array(n), levels = new Uint32Array(256);
+    for (let i = 0; i < n; i++) { around[i] = Math.round(paper[0][i] * 0.299 + paper[1][i] * 0.587 + paper[2][i] * 0.114); levels[around[i]]++; }
+    let sheet = 255, dim = 0;
+    for (let seen = 0; sheet > 0; sheet--) { seen += levels[sheet]; if (seen >= n * 0.25) break; } // a quarter of the picture is lighter than this
+    for (let i = 0; i < n; i++) { around[i] = around[i] < sheet * 0.45 ? 1 : 0; dim += around[i]; }
+    if (dim && dim < n * 0.7) widen(around, Math.max(6, Math.round(Math.max(w, hh) / 100))); else around.fill(0);
+    const dark = new Float32Array(n), seen = new Uint32Array(256);
+    let live = 0;
+    for (let i = 0; i < n; i++) {
+      if (around[i]) continue; // dark stays 0 there: no ink
+      live++;
+      let lum = 0;
+      for (let ch = 0; ch < 3; ch++) {
+        const v = Math.min(1, d[i * 4 + ch] / paper[ch][i]);
+        d[i * 4 + ch] = v * 255; // from here on the paper is white
+        lum += v * (ch === 0 ? 0.299 : ch === 1 ? 0.587 : 0.114);
+      }
+      dark[i] = 1 - lum; seen[Math.max(0, Math.min(255, Math.round(dark[i] * 255)))]++;
+    }
+    // how dark the ink of this picture is (its darkest dots), and how uneven the bare paper is (the dot in the middle):
+    // grain, camera noise and a blank sheet reach about twice the middle and no further
+    let top = 255, mid = 0, count = 0;
+    for (const need = Math.max(40, live / 4000); top > 0; top--) { count += seen[top]; if (count >= need) break; }
+    for (count = 0; mid < 255; mid++) { count += seen[mid]; if (count >= live / 2) break; }
+    top /= 255; mid /= 255;
+    if (top < Math.max(0.12, mid * 3)) throw sorry("ไม่พบลายเซ็นในรูปนี้ รูปอาจจาง สว่างเกินไป หรือลายเซ็นเล็กเกินไป ถ่ายใหม่ให้ชัดและใกล้ขึ้นบนกระดาษขาว");
+    const t1 = Math.max(0.14, Math.min(0.45, top * 0.55)), t0 = Math.max(t1 * 0.4, Math.min(t1 * 0.8, mid * 2.2));
+    a = new Uint8ClampedArray(n);
+    for (let i = 0; i < n; i++) {
+      const o = Math.max(0, Math.min(1, (dark[i] - t0) / (t1 - t0)));
+      a[i] = o * 255;
+      // the colour of the ink alone, so blue ink stays blue once the white of the paper is taken out
+      for (let ch = 0; ch < 3; ch++) d[i * 4 + ch] = o > 0 ? Math.max(0, Math.min(255, (d[i * 4 + ch] - 255 * (1 - o)) / o)) : 0;
+    }
+    // a dot with nothing around it is dust or the grain of the paper
+    const lone = [];
+    for (let y = 1; y < hh - 1; y++) for (let xx = 1, i = y * w + 1; xx < w - 1; xx++, i++) {
+      if (!a[i]) continue;
+      let near = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && a[i + dy * w + dx] >= 64) near++;
+      if (near < 2) lone.push(i);
+    }
+    for (const i of lone) a[i] = 0;
+    at = bounds(a, w, hh);
+    if (at && at.ink > at.w * at.h * 0.6) throw sorry("รูปนี้ไม่ใช่ลายเซ็นบนพื้นสว่าง ใช้รูปลายเซ็นบนกระดาษขาว หรือไฟล์ลายเซ็นพื้นใส");
+  }
+  if (!at || at.ink < 80 || Math.max(at.w, at.h) < 30) throw sorry("ลายเซ็นในรูปนี้เล็กหรือจางเกินไป ใช้รูปที่ลายเซ็นใหญ่และชัดกว่านี้");
+  for (let i = 0; i < n; i++) d[i * 4 + 3] = a[i];
+  x.clearRect(0, 0, w, hh); x.putImageData(im, 0, 0);
+  const out = document.createElement("canvas"), o = out.getContext("2d");
+  let s = Math.min(1, 720 / at.w, 240 / at.h), url = "";
+  for (let round = 0; round < 4; round++, s *= 0.75) {
+    out.width = Math.max(1, Math.round(at.w * s)); out.height = Math.max(1, Math.round(at.h * s));
+    o.imageSmoothingQuality = "high"; o.clearRect(0, 0, out.width, out.height);
+    o.drawImage(c, at.x, at.y, at.w, at.h, 0, 0, out.width, out.height);
+    url = out.toDataURL("image/png");
+    if (url.length <= BIG) break;
+  }
+  if (url.length > BIG || !PNG.test(url)) throw sorry("รูปนี้ละเอียดเกินไป ตัดรูปให้เหลือเฉพาะลายเซ็นแล้วเลือกใหม่");
+  return { png: url, w: out.width, h: out.height };
+}
+
+/* ---------- signing ---------- */
+const INK = "#14213d";
+const USE_PEN = "ลายเซ็นนี้จะพิมพ์บนเอกสารของบริษัท ตรงช่องที่คุณเป็นผู้จัดทำ ผู้ตรวจ หรือผู้อนุมัติ";
+const USE_FILE = "ตัวอย่างลายเซ็นจากไฟล์ พื้นกระดาษถูกลบและตัดขอบแล้ว ถ้ามีข้อความอื่นติดมาหรือเส้นขาดหาย ให้ตัดรูปให้เหลือเฉพาะลายเซ็น หรือถ่ายใหม่ในที่สว่าง แล้วเลือกไฟล์อีกครั้ง";
+const P = { code: null, strokes: [], cur: null, id: null, pen: false, w: 0, h: 0, view: false, ask: "", file: null, busy: false };
+const cv = $("cv"), ctx = cv.getContext("2d");
+function paint(c, strokes) {
+  c.strokeStyle = c.fillStyle = INK; c.lineCap = c.lineJoin = "round";
+  for (const s of strokes) {
+    if (s.length === 1) { c.beginPath(); c.arc(s[0].x, s[0].y, s[0].w * 0.7, 0, 7); c.fill(); continue; }
+    let p = s[0], mx = p.x, my = p.y;
+    for (let i = 1; i < s.length; i++) {
+      const q = s[i], nx = (p.x + q.x) / 2, ny = (p.y + q.y) / 2;
+      c.lineWidth = q.w; c.beginPath(); c.moveTo(mx, my); c.quadraticCurveTo(p.x, p.y, nx, ny); c.stroke();
+      p = q; mx = nx; my = ny;
+    }
+    c.lineWidth = p.w; c.beginPath(); c.moveTo(mx, my); c.lineTo(p.x, p.y); c.stroke();
+  }
+}
+let due = 0;
+function draw() {
+  if (due) return;
+  due = requestAnimationFrame(() => { due = 0; const d = cv.width / (P.w || 1); ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, P.w, P.h); paint(ctx, P.strokes); });
+}
+/* the paper changed size (the iPad was turned): what is written keeps its shape and moves to the middle */
+function fit() {
+  const b = $("paper").getBoundingClientRect(), w = b.width, hh = b.height;
+  if (!w || !hh || (w === P.w && hh === P.h)) return;
+  if (P.w && P.strokes.length) {
+    const k = Math.min(w / P.w, hh / P.h), dx = (w - P.w * k) / 2, dy = (hh - P.h * k) / 2;
+    P.strokes = P.strokes.map((s) => s.map((p) => ({ x: p.x * k + dx, y: p.y * k + dy, w: p.w * k })));
+    P.cur = null;
+  }
+  P.w = w; P.h = hh;
+  const d = Math.min(window.devicePixelRatio || 1, 3);
+  cv.width = Math.round(w * d); cv.height = Math.round(hh * d);
+  draw();
+}
+const sized = new ResizeObserver(fit); sized.observe($("paper"));
+function add(e) {
+  const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, last = P.cur[P.cur.length - 1];
+  let w;
+  if (e.pointerType === "pen" && e.pressure > 0) w = 1.4 + 4.2 * e.pressure;
+  else {
+    const v = last ? Math.hypot(x - last.x, y - last.y) / Math.max(1, e.timeStamp - last.t) : 0.6;
+    w = Math.max(1.8, 4.6 - v * 1.5);
+  }
+  if (last) { if (Math.hypot(x - last.x, y - last.y) < 0.6) return; w = last.w * 0.7 + w * 0.3; }
+  P.cur.push({ x, y, w, t: e.timeStamp });
+}
+cv.addEventListener("pointerdown", (e) => {
+  if (P.view || P.file || P.busy || P.cur || (e.pointerType === "mouse" && e.button)) return;
+  if (e.pointerType === "pen") P.pen = true;
+  else if (P.pen && e.pointerType === "touch") return; // the palm, once a pen has been used
+  e.preventDefault();
+  if (P.ask) ask("");
+  msg("");
+  P.id = e.pointerId; P.cur = []; P.strokes.push(P.cur); add(e);
+  try { cv.setPointerCapture(e.pointerId); } catch (x) { /* the pointer is already gone */ }
+  draw(); buttons();
+});
+cv.addEventListener("pointermove", (e) => {
+  if (!P.cur || e.pointerId !== P.id) return;
+  const l = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  for (const x of l.length ? l : [e]) add(x);
+  draw();
+});
+for (const n of ["pointerup", "pointercancel"]) cv.addEventListener(n, (e) => { if (e.pointerId !== P.id) return; P.cur = null; P.id = null; draw(); buttons(); });
+cv.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+
+function box(strokes) {
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity, len = 0;
+  for (const s of strokes) s.forEach((p, i) => {
+    a = Math.min(a, p.x - p.w); b = Math.min(b, p.y - p.w); c = Math.max(c, p.x + p.w); d = Math.max(d, p.y + p.w);
+    if (i) len += Math.hypot(p.x - s[i - 1].x, p.y - s[i - 1].y);
+  });
+  return { x: a, y: b, w: c - a, h: d - b, len };
+}
+/* only the ink: trimmed, no paper behind it, at most 720 × 240 */
+function pen_png() {
+  const b = box(P.strokes), k = Math.min(720 / b.w, 240 / b.h, 3), c = document.createElement("canvas");
+  c.width = Math.max(1, Math.ceil(b.w * k)); c.height = Math.max(1, Math.ceil(b.h * k));
+  const x = c.getContext("2d"); x.setTransform(k, 0, 0, k, -b.x * k, -b.y * k); paint(x, P.strokes);
+  return c.toDataURL("image/png");
+}
+function msg(t, info) { $("pad-msg").textContent = t; $("pad-msg").className = info ? "info" : ""; }
+function buttons() {
+  const n = P.strokes.length, a = P.ask, f = !!P.file, pen = !P.view && !a && !f;
+  $("pick").hidden = P.view || !!a; $("pick").textContent = f ? "เลือกไฟล์อื่น" : "แนบไฟล์ลายเซ็น"; $("pick").disabled = P.busy;
+  $("unfile").hidden = !f || !!a; $("unfile").disabled = P.busy;
+  $("undo").hidden = $("wipe").hidden = !pen;
+  $("undo").disabled = $("wipe").disabled = !n || P.busy;
+  $("drop").hidden = !P.view || !!a;
+  $("no").hidden = !a; $("no").disabled = $("pad-close").disabled = P.busy;
+  $("use").textContent = a === "close" ? "ปิด ไม่เก็บ" : a === "drop" ? "ลบลายเซ็น" : P.view ? "เซ็นใหม่" : "บันทึกลายเซ็นนี้";
+  $("use").disabled = P.busy || (!a && !P.view && !n && !f);
+  // what is on the paper: the pen, or a picture (the stored one, or the file that was picked)
+  cv.hidden = f; $("line-t").hidden = f || P.view;
+  $("pad-use").textContent = f ? USE_FILE : USE_PEN;
+}
+function ask(k) {
+  P.ask = k;
+  msg(k === "close" ? "ยังไม่ได้กดบันทึกลายเซ็นนี้ จะปิดโดยไม่เก็บใช่ไหม" : k === "drop" ? "ลบลายเซ็นของคนนี้ แล้วกลับเป็นยังไม่เซ็นใช่ไหม" : "");
+  buttons();
+}
+let looking = 0;
+function look(view) {
+  const k = $("kept"), code = P.code, turn = ++looking;
+  P.view = view; P.ask = ""; P.file = null;
+  k.hidden = true; k.removeAttribute("src");
+  msg(view ? "กำลังเปิดลายเซ็น" : "", true);
+  if (view) picture(code).then((url) => {
+    if (turn !== looking || P.code !== code) return;
+    k.src = url; k.hidden = false; if (!P.ask) msg("");
+  }, (e) => {
+    if (turn !== looking || P.code !== code) return;
+    if (e.status === 401) { shut(); return expired(); }
+    if (!P.ask) msg("เปิดลายเซ็นที่เก็บไว้ไม่ได้ ตรวจอินเทอร์เน็ต จะเซ็นใหม่หรือลบก็ยังทำได้");
+  });
+  buttons(); draw();
+}
+function open(code) {
+  const p = S.people.find((x) => x.code === code);
+  if (!p || S.mode !== "open") return;
+  P.code = code; P.strokes = []; P.cur = null; P.pen = false; P.busy = false;
+  $("pad-name").replaceChildren(...(p.th || p.en).split(" ").flatMap((w) => [h("i", null, w), " "]));
+  $("pad-sub").textContent = [p.en, p.pos, "รหัส " + p.code].filter(Boolean).join(" · ");
+  if (!$("pad").open) $("pad").showModal();
+  look(!!signOf(code));
+  fit();
+}
+function shut() {
+  const c = P.code;
+  P.strokes = []; P.code = null; P.ask = ""; P.file = null; P.busy = false; looking++;
+  $("kept").hidden = true; $("kept").removeAttribute("src");
+  if ($("pad").open) $("pad").close();
+  render();
+  const el = c && $("p-" + c); if (el) el.focus({ preventScroll: true });
+}
+const leave = () => { if (P.busy) return; if (!P.view && (P.strokes.length || P.file) && P.ask !== "close") ask("close"); else shut(); };
+$("pad-close").onclick = leave;
+$("pad").addEventListener("cancel", (e) => { e.preventDefault(); leave(); });
+$("undo").onclick = () => { P.strokes.pop(); draw(); buttons(); };
+$("wipe").onclick = () => { P.strokes = []; draw(); buttons(); };
+$("drop").onclick = () => ask("drop");
+$("no").onclick = () => ask("");
+$("pick").onclick = () => { $("file").value = ""; $("file").click(); };
+$("unfile").onclick = () => { P.file = null; $("kept").hidden = true; $("kept").removeAttribute("src"); msg(""); buttons(); draw(); };
+$("file").addEventListener("change", async () => {
+  const f = $("file").files && $("file").files[0], code = P.code;
+  if (!f || !code || P.view || P.busy) return;
+  // the file picked before is gone the moment another one is picked: a refused file must not leave the old one to be saved
+  P.busy = true; P.ask = ""; P.file = null; $("kept").hidden = true; $("kept").removeAttribute("src"); msg("กำลังอ่านไฟล์", true); buttons();
+  let got = null, why = "";
+  try { got = await ink_from(f); } catch (e) { why = e.say || "อ่านไฟล์นี้ไม่ได้ ใช้ไฟล์รูป PNG หรือ JPG"; }
+  if (P.code !== code) return;
+  P.busy = false;
+  if (got) { P.file = got; $("kept").src = got.png; $("kept").hidden = false; msg(""); } else msg(why);
+  buttons();
+});
+$("use").onclick = async () => {
+  if (P.ask === "close") return shut();
+  const code = P.code;
+  if (!code) return;
+  if (P.ask === "drop") {
+    if (S.mode !== "open") return shut();
+    if (Held.busy.has(code)) { ask(""); msg("กำลังเก็บลายเซ็นนี้อยู่ รอสักครู่แล้วลองอีกครั้ง"); return; }
+    P.busy = true; msg("กำลังลบ", true); buttons();
+    try { await remove(code); }
+    catch (e) {
+      P.busy = false;
+      if (e.status === 401) { shut(); return expired(); }
+      ask(""); msg(e.status === 403 && !e.limited ? "รหัสนี้ลบไม่ได้ แจ้งผู้ดูแล" : "ยังลบไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง");
+      return;
+    }
+    Held.map.delete(code); Held.keep();
+    return shut();
+  }
+  if (P.view) return look(false);
+  let png;
+  if (P.file) png = P.file.png;
+  else {
+    const b = box(P.strokes);
+    if (b.len < 60 || Math.max(b.w, b.h) < 30) { msg("ลายเซ็นสั้นไป เซ็นให้เต็มกว่านี้อีกนิด"); return; }
+    png = pen_png();
+  }
+  Held.map.set(code, { png, at: Date.now(), from: P.file ? "file" : "pen" }); Held.keep();
+  shut(); push(code);
+};
+
+/* ---------- the key ---------- */
+function submit() {
+  const k = $("key").value.replace(/\s+/g, "");
+  if (!k) return say("วางรหัสก่อน");
+  if (/^gh[a-z]_/.test(k)) return say("รหัสแบบนี้เข้าได้ทั้งบัญชี GitHub หน้านี้ไม่รับ ใช้รหัสที่ขึ้นต้นด้วย github_pat_ ซึ่งผู้ดูแลสร้างให้เฉพาะงานนี้");
+  if (!KEY_OK.test(k)) return say("รหัสไม่ถูกรูปแบบ รหัสขึ้นต้นด้วย github_pat_ ตรวจว่าคัดลอกมาครบทั้งบรรทัด");
+  enter(k, true);
+}
+$("enter").onclick = submit;
+$("key").addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+let sure = 0;
+$("forget").onclick = () => {
+  const b = $("forget"), word = "ลืมรหัสในเครื่องนี้";
+  if (Date.now() - sure > 4000) { sure = Date.now(); b.textContent = "กดอีกครั้งเพื่อลืมรหัส"; setTimeout(() => { b.textContent = word; }, 4000); return; }
+  sure = 0; b.textContent = word;
+  unkeep(); S.key = ""; S.mode = "gate"; trying++;
+  blank(); notice(""); screen();
+  say("เครื่องนี้ลืมรหัสแล้ว" + pending(), true);
+};
+$("reload").onclick = () => { if (S.mode === "open") enter(S.key, false); };
+$("retry").onclick = flush;
+$("q").addEventListener("input", (e) => { S.q = e.target.value; render(); });
+addEventListener("online", flush);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || S.mode !== "open") return;
+  if (Held.map.size && Held.why !== "readonly") flush();
+  if (Date.now() - listed > 60000 && !$("pad").open) refresh();
+});
+setInterval(() => { if (S.mode === "open" && Held.map.size && !Held.busy.size && Held.why !== "readonly" && navigator.onLine !== false) flush(); }, 20000);
+
+Held.load();
+let kept = "";
+try { kept = localStorage.getItem(KEY) || ""; } catch (e) { /* no storage */ }
+if (KEY_OK.test(kept)) enter(kept, false);
+else { screen(); if (Held.map.size) say(pending().trim(), true); }
+})();
+</script>
+</body>
+</html>
